@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="撈金魚">
 <meta name="theme-color" content="#fff4e0">
 <title>撈金魚</title>
+<script src="/buddy.js"></script>
 <style>
   /* 版面：首頁（開始按鈕 + 四個難度 + 最佳紀錄）；遊戲頁 = 上方資訊列 + 一整塊畫布（夜市的藍色水盆 + 旁邊的碗）。
      和其他遊戲同一套明亮圖畫紙配色，刻意只做一種配色 */
@@ -83,6 +84,7 @@
   .level small { display: block; font-size: 14px; color: var(--dim); margin-top: 2px; line-height: 1.4; }
   .note { text-align: center; font-size: 14px; color: var(--dim); margin: 0; line-height: 1.7; }
 
+  .buddy-slot { display: flex; justify-content: center; margin-top: 12px; min-height: 52px; }
   /* ---------- 遊戲頁 ---------- */
   #game {
     height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
@@ -138,7 +140,7 @@
     <header class="home-head">
       <h1><span>撈</span><span>金</span><span>魚</span></h1>
       <p>按住把網子放進水裡，放開就撈起來</p>
-      <div class="total" aria-label="星星總數"><svg viewBox="0 0 100 100"><use href="#starShape"/></svg><span id="homeStars">0</span></div>
+      <div class="buddy-slot" data-buddy></div><span id="homeStars" hidden>0</span>
     </header>
     <canvas class="home-art" id="homeArt" width="720" height="300" aria-hidden="true"></canvas>
     <button class="start" id="bStart">
@@ -537,7 +539,7 @@ function dropInBowl() {
   }
   const b = cv.getBoundingClientRect();
   burst(b.left + bowl.x, b.top + bowl.y - bowl.r * 0.3, 16);
-  if (taskDone) setTimeout(() => { sGood(); toast("任務完成！"); say("任務完成！好棒"); store.stars++; save(); }, 400);
+  if (taskDone) setTimeout(() => { sGood(); toast("任務完成！"); say("任務完成！好棒"); store.stars++; save(); if (window.Buddy) Buddy.add(1); }, 400);
   else setTimeout(() => say(`${NUMW[Math.min(caughtN, 12)]}條`), 250);
   net.held = [];
   net.state = "ready";
@@ -759,6 +761,7 @@ function endRound(all) {
   setTimeout(() => {
     playing = false;
     store.stars += n;
+    if (n && window.Buddy) Buddy.add(n);
     const prev = store.best[store.level] || 0;
     if (n > prev) store.best[store.level] = n;
     let up = false;
