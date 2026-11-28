@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="撈金魚">
+<meta name="theme-color" content="#fff4e0">
+<title>撈金魚</title>
+<style>
+  /* 版面：首頁（開始按鈕 + 四個難度 + 最佳紀錄）；遊戲頁 = 上方資訊列 + 一整塊畫布（夜市的藍色水盆 + 旁邊的碗）。
+     和其他遊戲同一套明亮圖畫紙配色，刻意只做一種配色 */
+  :root {
+    --paper: #fff4e0;
+    --ink: #3a2e2a;
+    --dim: #8a7768;
+    --soft: #ffe3b8;
+    --edge: #f0c890;
+    --accent: #ff7a59;
+    --good: #2bb673;
+    --shadow: rgba(140, 80, 20, .18);
+    --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    --num: "Arial Rounded MT Bold", "SF Pro Rounded", "PingFang TC", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--font); overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  [hidden] { display: none !important; }
+  button { font-family: inherit; color: inherit; cursor: pointer; border: none; padding: 0; background: none; }
+  button:focus-visible, a:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+  .btn {
+    width: 56px; height: 56px; border-radius: 18px; background: var(--soft); display: grid; place-items: center; flex: none;
+    box-shadow: 0 4px 0 var(--edge); transition: transform .08s; color: var(--ink); text-decoration: none;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+  .btn.on { background: var(--accent); color: #fff; box-shadow: 0 4px 0 #d85a3c; }
+  .btn svg { width: 30px; height: 30px; }
+  .hub {
+    display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px 0 12px; border-radius: 18px;
+    background: var(--soft); color: var(--ink); text-decoration: none; font-weight: 800; font-size: 18px; box-shadow: 0 4px 0 var(--edge);
+  }
+  .hub svg { width: 24px; height: 24px; }
+
+  /* ---------- 首頁 ---------- */
+  #home {
+    height: 100%; overflow-y: auto;
+    padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .top .toggles { display: flex; gap: 10px; }
+  .home-head { text-align: center; }
+  .home-head h1 { margin: 0; font-size: clamp(40px, 8vw, 66px); font-weight: 800; letter-spacing: .1em; }
+  .home-head h1 span:nth-child(1) { color: #3a7bff; } .home-head h1 span:nth-child(2) { color: #ff9f1c; } .home-head h1 span:nth-child(3) { color: #ff4d4d; }
+  .home-head p { margin: 4px 0 0; font-size: 18px; color: var(--dim); }
+  .home-art { display: block; width: min(100%, 360px); margin: 0 auto; }
+  .total { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font: 800 24px/1 var(--num);
+           background: #fff; padding: 8px 18px; border-radius: 999px; box-shadow: 0 4px 0 var(--soft); }
+  .total svg { width: 30px; height: 30px; }
+  .start {
+    align-self: center; display: inline-flex; align-items: center; gap: 14px; height: 84px; padding: 0 40px 0 26px; border-radius: 30px;
+    background: var(--accent); color: #fff; font-size: 32px; font-weight: 800; box-shadow: 0 7px 0 #d85a3c, 0 12px 26px var(--shadow);
+    transition: transform .08s;
+  }
+  .start:active { transform: translateY(5px); box-shadow: 0 2px 0 #d85a3c; }
+  .start svg { width: 52px; height: 52px; }
+  .levels { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 1000px) { .levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 480px) { .levels { grid-template-columns: 1fr; } }
+  .level {
+    background: #fff; border-radius: 24px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; text-align: left;
+    box-shadow: 0 6px 0 var(--soft), 0 10px 22px var(--shadow); transition: transform .08s;
+  }
+  .level:active { transform: translateY(4px); }
+  .level.cur { outline: 5px solid var(--accent); }
+  .level .no { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font: 800 28px/1 var(--num); color: #fff; }
+  .level b { display: block; font-size: 21px; }
+  .level small { display: block; font-size: 14px; color: var(--dim); margin-top: 2px; line-height: 1.4; }
+  .note { text-align: center; font-size: 14px; color: var(--dim); margin: 0; line-height: 1.7; }
+
+  /* ---------- 遊戲頁 ---------- */
+  #game {
+    height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+    padding-block: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .bar .mid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #fff; padding: 8px 14px; border-radius: 999px; box-shadow: 0 4px 0 var(--soft);
+          font: 800 20px/1 var(--num); white-space: nowrap; }
+  .chip svg { width: 30px; height: 30px; }
+  .chip.task { font-family: var(--font); font-size: 17px; }
+  .chip.task.done { background: #dff6e8; }
+  .chip .nets { display: inline-flex; gap: 2px; }
+  .chip .nets svg { width: 26px; height: 26px; }
+  .chip .nets svg.used { opacity: .2; }
+  #pond { position: relative; min-height: 0; }
+  #pond canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(255, 244, 224, .86); z-index: 20; padding: 20px; }
+  .result { background: #fff; border-radius: 32px; padding: 24px 26px; text-align: center; box-shadow: 0 14px 40px var(--shadow); max-width: 560px; width: 100%;
+            animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .result h2 { margin: 0; font-size: clamp(32px, 6vw, 48px); color: #ff6b6b; }
+  .result .best { font-size: 18px; color: var(--dim); font-weight: 700; }
+  .caught { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 60px; }
+  .caught .f { width: 64px; height: 46px; position: relative; transition: transform .2s; }
+  .caught .f.lit { transform: scale(1.25); }
+  .caught .f b { position: absolute; right: -2px; top: -6px; background: var(--good); color: #fff; font: 800 14px/22px var(--num); width: 22px; height: 22px; border-radius: 50%; }
+  .result .row { display: flex; gap: 18px; }
+  .result .row .btn { width: 92px; height: 92px; border-radius: 28px; }
+  .result .row .btn svg { width: 50px; height: 50px; }
+  .toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 25; background: #fff; border-radius: 24px; padding: 14px 26px;
+           font-size: clamp(24px, 4vw, 34px); font-weight: 800; box-shadow: 0 10px 30px var(--shadow); animation: pop .4s cubic-bezier(.2, 1.6, .4, 1); pointer-events: none; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .toast { animation-name: toastpop; }
+  @keyframes toastpop { from { transform: translateX(-50%) scale(.4); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  @media (max-width: 480px) { .btn { width: 48px; height: 48px; } .chip { font-size: 17px; padding: 6px 10px; } .chip.task { font-size: 14px; } }
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="wrap">
+    <div class="top">
+      <a class="hub" href="/" aria-label="回遊戲目錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg><span>遊戲目錄</span></a>
+      <div class="toggles">
+        <button class="btn" id="bMusic" aria-label="背景音樂開關"></button>
+        <button class="btn" id="bVoice" aria-label="說話開關"></button>
+      </div>
+    </div>
+    <header class="home-head">
+      <h1><span>撈</span><span>金</span><span>魚</span></h1>
+      <p>按住把網子放進水裡，放開就撈起來</p>
+      <div class="total" aria-label="星星總數"><svg viewBox="0 0 100 100"><use href="#starShape"/></svg><span id="homeStars">0</span></div>
+    </header>
+    <canvas class="home-art" id="homeArt" width="720" height="300" aria-hidden="true"></canvas>
+    <button class="start" id="bStart">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="19" cy="19" r="13" fill="#fff" fill-opacity=".35" stroke="#fff" stroke-width="4"/><path d="M28 28l14 14" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>
+      <span>開始撈</span>
+    </button>
+    <div class="levels" id="levels"></div>
+    <p class="note">撈得很好（撈到 8 成以上）會自動變難一點；家長也可以直接點難度。</p>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="bar">
+    <button class="btn" id="bHome" aria-label="回撈金魚首頁">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+    </button>
+    <div class="mid">
+      <div class="chip" id="netChip" aria-label="剩下的網子"></div>
+      <div class="chip" aria-label="撈到幾條"><svg viewBox="0 0 60 40" aria-hidden="true"><use href="#fishIcon"/></svg><span id="count">0</span></div>
+      <div class="chip task" id="taskChip" hidden></div>
+    </div>
+    <button class="btn" id="bAgain" aria-label="再說一次">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    </button>
+  </div>
+  <div id="pond"><canvas id="cv"></canvas></div>
+</section>
+
+<div class="overlay" id="result" hidden>
+  <div class="result">
+    <h2 id="resTitle">撈到 0 條！</h2>
+    <div class="caught" id="caught"></div>
+    <div class="best" id="resBest"></div>
+    <div class="row">
+      <button class="btn on" id="bReplay" aria-label="再撈一次">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <button class="btn" id="bBack" aria-label="回撈金魚首頁">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+<canvas id="fx"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="starShape" d="M50 6l12.6 27.4 29.9 3.3-22.3 20.2 6.3 29.4L50 71.6 23.5 86.3l6.3-29.4L7.5 36.7l29.9-3.3z" fill="#ffd93d" stroke="#ffa62b" stroke-width="6" stroke-linejoin="round"/>
+    <g id="fishIcon"><path d="M40 20 56 8v24z" fill="#ff7a3c" stroke="#3a2e2a" stroke-width="3" stroke-linejoin="round"/><ellipse cx="24" cy="20" rx="20" ry="13" fill="#ff5a3c" stroke="#3a2e2a" stroke-width="3"/><circle cx="14" cy="17" r="3" fill="#3a2e2a"/></g>
+    <g id="netIcon"><path d="M18 17l6 7" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/><circle cx="12" cy="11" r="8.5" fill="#eaf6ff" stroke="#ff7a59" stroke-width="3"/><circle cx="12" cy="11" r="10" fill="none" stroke="#3a2e2a" stroke-width="1.2"/></g>
+  </defs>
+</svg>
+
+<script>
+"use strict";
+const L = "#3a2e2a";
+const NUMW = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+
+/* ===== 魚的種類 ===== */
+const KINDS = [
+  { id: "red", name: "紅色", body: "#ff5a3c", belly: "#ffb199", tail: "#ff7a3c", weight: 1 },
+  { id: "white", name: "紅白", body: "#ffffff", belly: "#ffffff", tail: "#ffd2c4", spots: "#ff5a3c", weight: 1 },
+  { id: "black", name: "黑色", body: "#3c3c46", belly: "#6a6a78", tail: "#55556a", bigEyes: true, weight: 1 },
+  { id: "gold", name: "金色", body: "#ffcf3a", belly: "#fff0a8", tail: "#ffb21a", big: true, weight: 2, shine: true },
+];
+
+/* ===== 難度 ===== */
+const LEVELS = [
+  { no: 1, name: "小魚池", desc: "網子不會破，魚游得慢", color: "#3a7bff", fish: 6, speed: 26, wear: 0, nets: 0, carry: false, flee: 0, cap: 3, net: 0.15 },
+  { no: 2, name: "會破的網子", desc: "3 支網子，有任務", color: "#2bb673", fish: 7, speed: 40, wear: 4, nets: 3, carry: false, flee: 0, cap: 2, net: 0.13 },
+  { no: 3, name: "拿到碗裡", desc: "撈起來要自己拿到碗", color: "#ffa62b", fish: 8, speed: 55, wear: 6.5, nets: 3, carry: true, flee: 0.5, cap: 2, net: 0.12 },
+  { no: 4, name: "大挑戰", desc: "魚游得快、會躲網子", color: "#ff6b6b", fish: 10, speed: 72, wear: 9, nets: 3, carry: true, flee: 1, cap: 2, net: 0.115 },
+];
+
+/* ===== 存檔 ===== */
+const KEY = "goldfish-v1";
+let store = { stars: 0, level: 1, best: {}, voice: true, music: false };
+try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* 重新開始 */ }
+store.best = store.best || {};
+store.level = Math.min(4, Math.max(1, store.level | 0 || 1));
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 存不了也能玩 */ } }
+const lv = () => LEVELS[store.level - 1];
+
+/* ===== 聲音 ===== */
+let ac = null, noiseBuf = null;
+function audio() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state === "suspended") ac.resume();
+  } catch (e) { ac = null; }
+  return ac;
+}
+function tone(notes, type = "sine") {
+  const a = audio();
+  if (!a) return;
+  let t = a.currentTime + 0.01;
+  for (const [f0, f1, dur, vol, gap] of notes) {
+    if (vol > 0) {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(a.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    t += gap != null ? gap : dur * 0.85;
+  }
+}
+function noise(dur, vol, type, f) {
+  const a = audio();
+  if (!a) return;
+  const s = a.createBufferSource(), g = a.createGain(), flt = a.createBiquadFilter();
+  s.buffer = noiseBuf;
+  flt.type = type; flt.frequency.value = f;
+  const t = a.currentTime + 0.01;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(flt).connect(g).connect(a.destination);
+  s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.02);
+}
+const sDip = () => { noise(0.28, 0.35, "lowpass", 1100); tone([[320, 110, 0.18, 0.18]]); };          // 噗通
+const sSplash = () => { noise(0.18, 0.25, "bandpass", 1800); };                                         // 魚甩尾巴的水花
+const sScoop = () => { noise(0.3, 0.3, "bandpass", 900); tone([[380, 900, 0.18, 0.12]]); };             // 嘩啦撈起來
+const sPlop = () => tone([[900, 260, 0.13, 0.25]]);                                                     // 啵，放進碗裡
+const sCreak = () => tone([[1700, 2100, 0.05, 0.05]], "sawtooth");                                      // 網子快破了
+const sTear = () => { noise(0.35, 0.35, "highpass", 2600); tone([[500, 180, 0.25, 0.08]], "sawtooth"); }; // 嘶，破掉了
+const sTap = () => tone([[660, 880, 0.07, 0.12]]);
+const sCount = n => tone([[600 + n * 60, 600 + n * 60, 0.12, 0.16]]);
+const sGood = () => tone([[523, 523, 0.12, 0.2], [659, 659, 0.12, 0.2], [784, 784, 0.12, 0.2], [1047, 1047, 0.3, 0.22]]);
+function say(text) {
+  if (!store.voice || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-TW"; u.rate = 0.9; u.pitch = 1.15;
+    const vs = speechSynthesis.getVoices();
+    const v = vs.find(v => /zh[-_]TW/i.test(v.lang)) || vs.find(v => /^zh/i.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 不支援就算了 */ }
+}
+/* 夜市背景音樂（預設關閉） */
+const MELODY = [784, 659, 587, 659, 784, 880, 784, 0, 659, 587, 523, 587, 659, 587, 523, 0];
+let musicTimer = 0, musicStep = 0;
+function setMusic(on) {
+  clearInterval(musicTimer);
+  musicTimer = 0;
+  if (!on) return;
+  musicTimer = setInterval(() => { const f = MELODY[musicStep++ % MELODY.length]; if (f && !document.hidden) tone([[f, f, 0.26, 0.035]], "triangle"); }, 300);
+}
+
+/* ===== 小工具 ===== */
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rint = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+let speech = "";
+function talk(text) { speech = text; say(text); }
+function toast(text, ms = 1600) {
+  const t = el("div", "toast");
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
+
+/* ===== 畫金魚（在 x,y，朝 angle，身長 len） ===== */
+function drawFish(g, x, y, angle, len, kind, t, alpha = 1) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+  g.globalAlpha = alpha;
+  const w = len * 0.5, wag = Math.sin(t) * 0.3;
+  g.lineWidth = Math.max(1.5, len * 0.05);
+  g.strokeStyle = L;
+  g.lineJoin = "round";
+  // 尾巴（會擺動）
+  g.save();
+  g.translate(-len * 0.42, 0);
+  g.rotate(wag);
+  g.fillStyle = kind.tail;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.quadraticCurveTo(-len * 0.24, -w * 0.85, -len * 0.4, -w * 0.72);
+  g.quadraticCurveTo(-len * 0.26, 0, -len * 0.4, w * 0.72);
+  g.quadraticCurveTo(-len * 0.24, w * 0.85, 0, 0);
+  g.fill(); g.stroke();
+  g.restore();
+  // 背鰭
+  g.fillStyle = kind.tail;
+  g.beginPath();
+  g.moveTo(-len * 0.12, -w * 0.42);
+  g.quadraticCurveTo(-len * 0.02, -w * 1.0, len * 0.14, -w * 0.4);
+  g.fill(); g.stroke();
+  // 身體
+  g.fillStyle = kind.body;
+  g.beginPath();
+  g.ellipse(0, 0, len * 0.46, w * 0.5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.save();
+  g.clip();
+  g.fillStyle = kind.belly;
+  g.beginPath(); g.ellipse(len * 0.05, w * 0.32, len * 0.32, w * 0.22, 0, 0, Math.PI * 2); g.fill();
+  if (kind.spots) {
+    g.fillStyle = kind.spots;
+    g.beginPath(); g.ellipse(-len * 0.08, -w * 0.12, len * 0.16, w * 0.26, 0.4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(len * 0.24, -w * 0.18, len * 0.09, w * 0.16, -0.3, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  g.beginPath(); g.ellipse(0, 0, len * 0.46, w * 0.5, 0, 0, Math.PI * 2); g.stroke();
+  // 胸鰭
+  g.fillStyle = kind.tail;
+  g.beginPath();
+  g.ellipse(len * 0.02, w * 0.36, len * 0.1, w * 0.12, 0.7 + wag * 0.4, 0, Math.PI * 2);
+  g.fill(); g.stroke();
+  // 眼睛
+  const er = kind.bigEyes ? len * 0.09 : len * 0.06;
+  g.fillStyle = kind.bigEyes ? "#fff" : L;
+  g.beginPath(); g.arc(len * 0.27, -w * 0.12, er, 0, Math.PI * 2); g.fill();
+  if (kind.bigEyes) { g.stroke(); g.fillStyle = L; g.beginPath(); g.arc(len * 0.29, -w * 0.12, er * 0.5, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = "#fff";
+  g.beginPath(); g.arc(len * 0.29, -w * 0.16, er * 0.35, 0, Math.PI * 2); g.fill();
+  g.restore();
+  if (kind.shine) {          // 金魚亮晶晶
+    g.save();
+    g.globalAlpha = alpha * (0.5 + 0.5 * Math.sin(t * 0.7));
+    g.fillStyle = "#fff";
+    const sx = x + Math.cos(angle - 1.2) * len * 0.5, sy = y + Math.sin(angle - 1.2) * len * 0.5;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? len * 0.04 : len * 0.12; g.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+    g.fill();
+    g.restore();
+  }
+}
+
+/* ===== 遊戲狀態 ===== */
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+let pond = null, bowl = null, R = 40;   // 水盆範圍、碗的位置、網子半徑
+let fishes = [], inBowl = [], ripples = [], bubbles = [];
+let net = null, netsLeft = 0, caughtN = 0, task = null, playing = false, lastT = 0, ending = false;
+
+function layout() {
+  const r = $("pond").getBoundingClientRect();
+  W = r.width; H = r.height;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const land = W > H * 1.1;
+  if (land) {
+    const bw = Math.min(W * 0.24, H * 0.5);
+    pond = { x: 0, y: 0, w: W - bw - 14, h: H };
+    bowl = { x: W - bw / 2, y: H * 0.55, r: bw * 0.46 };
+  } else {
+    const bh = Math.min(H * 0.24, W * 0.42);
+    pond = { x: 0, y: 0, w: W, h: H - bh - 12 };
+    bowl = { x: W / 2, y: H - bh / 2, r: bh * 0.46 };
+  }
+  R = Math.min(pond.w, pond.h) * lv().net;
+  const m = R * 0.6;
+  for (const f of fishes) { f.x = Math.min(pond.x + pond.w - m, Math.max(pond.x + m, f.x)); f.y = Math.min(pond.y + pond.h - m, Math.max(pond.y + m, f.y)); }
+}
+addEventListener("resize", () => { if (playing) layout(); });
+
+const inPond = (x, y, pad = 0) => x > pond.x + pad && x < pond.x + pond.w - pad && y > pond.y + pad && y < pond.y + pond.h - pad;
+const inBowlArea = (x, y) => Math.hypot(x - bowl.x, y - bowl.y) < bowl.r * 1.25;
+
+function newRound() {
+  const Lv = lv();
+  layout();
+  fishes = [];
+  inBowl = [];
+  ripples = [];
+  caughtN = 0;
+  ending = false;
+  const n = Lv.fish;
+  for (let i = 0; i < n; i++) {
+    let kind = i === 0 && store.level >= 2 ? KINDS[3] : KINDS[i % 3];
+    if (store.level === 1 && i === n - 1) kind = KINDS[3];
+    const len = R * (kind.big ? 1.25 : rnd(0.8, 0.95));
+    fishes.push({ kind, len, x: rnd(pond.x + R, pond.x + pond.w - R), y: rnd(pond.y + R, pond.y + pond.h - R),
+                  a: rnd(0, Math.PI * 2), ta: rnd(0, Math.PI * 2), sp: Lv.speed * rnd(0.7, 1.2) * (kind.big ? 0.8 : 1), t: rnd(0, 10), turn: rnd(1, 3) });
+  }
+  netsLeft = Lv.nets;
+  net = freshNet();
+  // 任務（難度 2 以上）：撈幾條某種顏色的魚
+  task = null;
+  if (store.level >= 2) {
+    const k = pick(KINDS.slice(0, 3));
+    const have = fishes.filter(f => f.kind === k).length;
+    task = { kind: k, need: Math.min(have, store.level >= 3 ? 3 : 2), got: 0, done: false };
+  }
+  renderBar();
+  playing = true;
+  const hint = store.level >= 3 ? "撈起來以後，把網子拿到碗裡" : "按住把網子放進水裡，放開就撈起來";
+  talk(task ? `撈金魚囉！任務：撈${NUMW[task.need]}條${task.kind.name}的金魚。${hint}` : `撈金魚囉！${hint}`);
+}
+function freshNet() {
+  return { state: "ready", x: pond.x + pond.w * 0.5, y: pond.y + pond.h * 0.82, dur: 100, held: [], vx: 0, creakT: 0, torn: 0, fly: null };
+}
+function renderBar() {
+  const Lv = lv(), nc = $("netChip");
+  if (Lv.nets) {
+    const used = Lv.nets - netsLeft;
+    nc.innerHTML = `<span class="nets">${Array.from({ length: Lv.nets }, (_, i) => `<svg viewBox="0 0 26 26" class="${i < used ? "used" : ""}"><use href="#netIcon"/></svg>`).join("")}</span>`;
+    nc.hidden = false;
+  } else {
+    nc.innerHTML = `<svg viewBox="0 0 26 26"><use href="#netIcon"/></svg><span>不會破</span>`;
+  }
+  $("count").textContent = caughtN;
+  const tc = $("taskChip");
+  if (task) {
+    tc.hidden = false;
+    tc.classList.toggle("done", task.done);
+    tc.innerHTML = `<span>撈 ${task.need} 條${task.kind.name}</span><svg viewBox="0 0 60 40"><g transform="translate(0 0)">${fishSvg(task.kind)}</g></svg><span>${Math.min(task.got, task.need)}/${task.need}</span>`;
+  } else tc.hidden = true;
+}
+function fishSvg(k) {
+  return `<path d="M40 20 56 8v24z" fill="${k.tail}" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="24" cy="20" rx="20" ry="13" fill="${k.body}" stroke="${L}" stroke-width="3"/>` +
+         (k.spots ? `<ellipse cx="26" cy="15" rx="7" ry="5" fill="${k.spots}"/>` : "") + `<circle cx="14" cy="17" r="${k.bigEyes ? 4 : 3}" fill="${L}"/>`;
+}
+
+/* ===== 網子 ===== */
+function point(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+let ptr = null;
+cv.addEventListener("pointerdown", e => {
+  if (!playing || ptr) return;
+  e.preventDefault();
+  audio();
+  const [x, y] = point(e);
+  if (net.state === "ready" && inPond(x, y)) {
+    ptr = e.pointerId;
+    net.state = "under";
+    net.x = x; net.y = y;
+    sDip();
+    ripples.push({ x, y, r: R * 0.4, life: 1 });
+  } else if (net.state === "hold") {
+    ptr = e.pointerId;
+    net.state = "carry";
+    net.x = x; net.y = y;
+  }
+  if (ptr != null) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 照樣能用 */ } }
+});
+cv.addEventListener("pointermove", e => {
+  if (e.pointerId !== ptr) return;
+  e.preventDefault();
+  const [x, y] = point(e);
+  if (net.state === "under") {
+    const d = Math.hypot(x - net.x, y - net.y);
+    net.vx = Math.max(net.vx, d);                 // 這一格移動的距離，動太快網子會壞得快
+    net.x = Math.min(pond.x + pond.w - R * 0.3, Math.max(pond.x + R * 0.3, x));
+    net.y = Math.min(pond.y + pond.h - R * 0.3, Math.max(pond.y + R * 0.3, y));
+  } else if (net.state === "carry") { net.x = x; net.y = y; }
+});
+function release(e) {
+  if (e.pointerId !== ptr) return;
+  ptr = null;
+  if (net.state === "under") lift();
+  else if (net.state === "carry") {
+    if (inBowlArea(net.x, net.y)) dropInBowl();
+    else net.state = "hold";                      // 沒到碗就先停在那裡，不會掉
+  }
+}
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+
+function lift() {
+  const Lv = lv();
+  const near = fishes.filter(f => Math.hypot(f.x - net.x, f.y - net.y) < R * 0.9).sort((a, b) => Math.hypot(a.x - net.x, a.y - net.y) - Math.hypot(b.x - net.x, b.y - net.y));
+  let load = 0;
+  for (const f of near) { if (load + f.kind.weight > Lv.cap + (f.kind.big ? 1 : 0)) continue; load += f.kind.weight; net.held.push(f); }
+  if (!net.held.length) { net.state = "ready"; sSplash(); ripples.push({ x: net.x, y: net.y, r: R * 0.5, life: 1 }); return; }
+  fishes = fishes.filter(f => !net.held.includes(f));
+  sScoop();
+  ripples.push({ x: net.x, y: net.y, r: R * 0.6, life: 1 });
+  if (Lv.carry) { net.state = "hold"; talk(`撈到${NUMW[net.held.length]}條！拿到碗裡`); }
+  else { net.state = "fly"; net.fly = { x0: net.x, y0: net.y, t: 0 }; say(`撈到${NUMW[net.held.length]}條！`); }
+}
+function dropInBowl() {
+  sPlop();
+  let taskDone = false;
+  for (const f of net.held) {
+    inBowl.push({ kind: f.kind, len: f.len, a: rnd(0, Math.PI * 2), r: rnd(0, 0.5), t: rnd(0, 10), w: rnd(0.4, 0.9) * (Math.random() < 0.5 ? -1 : 1) });
+    caughtN++;
+    if (task && !task.done && f.kind === task.kind) {
+      task.got++;
+      if (task.got >= task.need) { task.done = true; taskDone = true; }
+    }
+  }
+  const b = cv.getBoundingClientRect();
+  burst(b.left + bowl.x, b.top + bowl.y - bowl.r * 0.3, 16);
+  if (taskDone) setTimeout(() => { sGood(); toast("任務完成！"); say("任務完成！好棒"); store.stars++; save(); }, 400);
+  else setTimeout(() => say(`${NUMW[Math.min(caughtN, 12)]}條`), 250);
+  net.held = [];
+  net.state = "ready";
+  net.x = pond.x + pond.w * 0.5; net.y = pond.y + pond.h * 0.82;
+  renderBar();
+  if (!fishes.length) endRound(true);
+}
+function tearNet() {
+  sTear();
+  net.state = "torn";
+  net.torn = 0.9;
+  // 網子裡的魚掉回水裡
+  for (const f of net.held) { f.x = Math.min(pond.x + pond.w - R, Math.max(pond.x + R, net.x)); f.y = Math.min(pond.y + pond.h - R, Math.max(pond.y + R, net.y)); f.ta = rnd(0, Math.PI * 2); fishes.push(f); }
+  if (net.held.length) { sSplash(); ripples.push({ x: net.x, y: net.y, r: R * 0.6, life: 1 }); }
+  net.held = [];
+  netsLeft--;
+  renderBar();
+  talk(netsLeft > 0 ? "網子破了！換一支新網子" : "網子用完了");
+}
+
+/* ===== 每一格 ===== */
+function step(dt) {
+  const Lv = lv();
+  // 網子在水裡會慢慢變濕；動太快、拿著魚都會更快破
+  if (Lv.wear && (net.state === "under" || net.state === "hold" || net.state === "carry")) {
+    // 在水裡：基本的濕度＋移動速度（每秒 400 像素大約加倍）
+    let wear = net.state === "under" ? Lv.wear + Math.min(Lv.wear * 1.5, (net.vx / Math.max(dt, 0.001)) / 400 * Lv.wear) : 0;
+    if (Lv.carry && net.held.length) wear += net.held.reduce((s, f) => s + f.kind.weight, 0) * Lv.wear * 0.35;
+    net.dur -= wear * dt;
+    net.vx = 0;
+    if (net.dur < 30 && wear > 0 && (net.creakT -= dt) <= 0) { sCreak(); net.creakT = 0.5; }
+    if (net.dur <= 0) tearNet();
+  }
+  if (net.state === "torn") {
+    net.torn -= dt;
+    if (net.torn <= 0) {
+      if (netsLeft > 0) { net = freshNet(); }
+      else { net.state = "gone"; endRound(false); }
+    }
+  }
+  if (net.state === "fly") {     // 自動飛到碗裡
+    const f = net.fly;
+    f.t += dt / 0.6;
+    const k = Math.min(1, f.t), e = k * k * (3 - 2 * k);
+    net.x = f.x0 + (bowl.x - f.x0) * e;
+    net.y = f.y0 + (bowl.y - bowl.r * 0.2 - f.y0) * e - Math.sin(k * Math.PI) * R * 1.5;
+    if (k >= 1) dropInBowl();
+  }
+  // 魚：慢慢轉向、碰到邊緣會轉回來；難度高時會躲網子
+  for (const f of fishes) {
+    f.t += dt * (6 + f.sp * 0.05);
+    f.turn -= dt;
+    if (f.turn <= 0) { f.ta = f.a + rnd(-1.4, 1.4); f.turn = rnd(1.2, 3.2); }
+    const m = R * 0.8;
+    if (f.x < pond.x + m || f.x > pond.x + pond.w - m || f.y < pond.y + m || f.y > pond.y + pond.h - m)
+      f.ta = Math.atan2(pond.y + pond.h / 2 - f.y, pond.x + pond.w / 2 - f.x);
+    let sp = f.sp;
+    if (net.state === "under") {
+      const d = Math.hypot(f.x - net.x, f.y - net.y);
+      if (Lv.flee && d < R * 2.2) { f.ta = Math.atan2(f.y - net.y, f.x - net.x) + rnd(-0.4, 0.4); sp *= 1 + Lv.flee * 0.8; }
+      else if (!Lv.flee && d < R * 1.6) sp *= store.level === 1 ? 0.35 : 0.7;    // 簡單的難度：網子旁邊的魚會游慢一點
+    }
+    let da = ((f.ta - f.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    f.a += Math.max(-2.2 * dt, Math.min(2.2 * dt, da));
+    f.x += Math.cos(f.a) * sp * dt;
+    f.y += Math.sin(f.a) * sp * dt;
+    f.x = Math.min(pond.x + pond.w - R * 0.3, Math.max(pond.x + R * 0.3, f.x));
+    f.y = Math.min(pond.y + pond.h - R * 0.3, Math.max(pond.y + R * 0.3, f.y));
+  }
+  for (const b of inBowl) { b.t += dt * 7; b.a += b.w * dt; }
+  ripples = ripples.filter(r => (r.life -= dt * 1.2) > 0);
+  if (Math.random() < dt * 2.5) bubbles.push({ x: rnd(pond.x + 10, pond.x + pond.w - 10), y: pond.y + pond.h - 6, r: rnd(2, 5), v: rnd(20, 45) });
+  bubbles = bubbles.filter(b => (b.y -= b.v * dt) > pond.y + 6);
+}
+
+/* ===== 畫面 ===== */
+function draw(now) {
+  const g = ctx;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, W, H);
+  // 夜市的藍色水盆
+  const rim = 14;
+  g.fillStyle = "#3a7bff";
+  roundRect(g, pond.x, pond.y, pond.w, pond.h, 30); g.fill();
+  const water = g.createLinearGradient(0, pond.y, 0, pond.y + pond.h);
+  water.addColorStop(0, "#7fd0ff"); water.addColorStop(1, "#3aa0e8");
+  g.fillStyle = water;
+  roundRect(g, pond.x + rim, pond.y + rim, pond.w - rim * 2, pond.h - rim * 2, 20); g.fill();
+  // 水面的光紋
+  g.save();
+  roundRect(g, pond.x + rim, pond.y + rim, pond.w - rim * 2, pond.h - rim * 2, 20); g.clip();
+  g.strokeStyle = "rgba(255,255,255,.18)";
+  g.lineWidth = 3;
+  for (let i = 0; i < 7; i++) {
+    const yy = pond.y + pond.h * (0.12 + i * 0.13), off = Math.sin(now / 900 + i) * 20;
+    g.beginPath();
+    for (let x = pond.x; x <= pond.x + pond.w; x += 20) g.lineTo(x, yy + Math.sin(x / 40 + now / 700 + i) * 4 + off * 0.1);
+    g.stroke();
+  }
+  g.fillStyle = "rgba(255,255,255,.5)";
+  for (const b of bubbles) { g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+  // 網子在水裡時畫在魚的下面（看起來在水裡）
+  if (net.state === "under") drawNet(g, net.x, net.y, true, now);
+  for (const f of fishes) drawFish(g, f.x, f.y, f.a, f.len, f.kind, f.t);
+  for (const r of ripples) {
+    g.strokeStyle = `rgba(255,255,255,${r.life * 0.8})`;
+    g.lineWidth = 3;
+    g.beginPath(); g.arc(r.x, r.y, r.r + (1 - r.life) * R * 1.4, 0, Math.PI * 2); g.stroke();
+  }
+  if (net.state === "under") {   // 水面上的網子把手
+    g.globalAlpha = 0.55; drawHandle(g, net.x, net.y); g.globalAlpha = 1;
+  }
+  drawBowl(g, now);
+  if (net.state === "ready" || net.state === "hold" || net.state === "carry" || net.state === "fly") drawNet(g, net.x, net.y, false, now);
+  if (net.state === "torn") drawTorn(g, net.x, net.y);
+  // 拿著魚時，提示碗的位置
+  if ((net.state === "hold" || net.state === "carry") && lv().carry) {
+    g.save();
+    g.strokeStyle = "#ff7a59"; g.lineWidth = 5; g.setLineDash([10, 8]);
+    g.globalAlpha = 0.5 + 0.5 * Math.sin(now / 200);
+    g.beginPath(); g.arc(bowl.x, bowl.y, bowl.r * 1.12, 0, Math.PI * 2); g.stroke();
+    g.restore();
+  }
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function drawHandle(g, x, y) {
+  const a = 0.8, len = R * 2.2;
+  g.strokeStyle = "#ff7a59"; g.lineWidth = R * 0.22; g.lineCap = "round";
+  g.beginPath(); g.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R); g.lineTo(x + Math.cos(a) * (R + len), y + Math.sin(a) * (R + len)); g.stroke();
+  g.strokeStyle = L; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R); g.lineTo(x + Math.cos(a) * (R + len), y + Math.sin(a) * (R + len)); g.stroke();
+}
+function drawNet(g, x, y, under, now) {
+  const wet = 1 - Math.max(0, net.dur) / 100;
+  g.save();
+  if (!under) drawHandle(g, x, y);
+  // 紙：越濕越透明、越灰
+  g.globalAlpha = under ? 0.55 : 1;
+  g.fillStyle = under ? `rgba(255,255,255,${0.35 - wet * 0.2})` : `rgba(${255 - wet * 70},${255 - wet * 50},${255 - wet * 20},.92)`;
+  g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
+  if (wet > 0.65) {     // 快破了：出現裂痕
+    g.strokeStyle = "rgba(90,90,110,.7)"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x - R * 0.3, y - R * 0.1); g.lineTo(x - R * 0.05, y + R * 0.08); g.lineTo(x + R * 0.2, y - R * 0.05); g.stroke();
+  }
+  // 撈到的魚在網子上跳
+  for (const [i, f] of net.held.entries()) {
+    const off = (i - (net.held.length - 1) / 2) * R * 0.5;
+    drawFish(g, x + off, y + Math.sin(now / 90 + i) * 3, -0.3 + Math.sin(now / 120 + i) * 0.4, f.len * 0.8, f.kind, now / 60);
+  }
+  g.globalAlpha = under ? 0.6 : 1;
+  g.strokeStyle = "#ff7a59"; g.lineWidth = R * 0.14;
+  g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = L; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y, R + R * 0.07, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+function drawTorn(g, x, y) {
+  g.save();
+  g.globalAlpha = Math.max(0, net.torn / 0.9);
+  drawHandle(g, x, y);
+  g.strokeStyle = "#ff7a59"; g.lineWidth = R * 0.14;
+  g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "rgba(230,235,245,.9)";
+  for (let i = 0; i < 6; i++) {            // 破掉的紙片
+    const a = i * Math.PI / 3;
+    g.beginPath();
+    g.moveTo(x + Math.cos(a) * R, y + Math.sin(a) * R);
+    g.lineTo(x + Math.cos(a + 0.4) * R * 0.55, y + Math.sin(a + 0.4) * R * 0.55);
+    g.lineTo(x + Math.cos(a + 0.8) * R, y + Math.sin(a + 0.8) * R);
+    g.fill();
+  }
+  g.restore();
+}
+function drawBowl(g, now) {
+  const { x, y, r } = bowl;
+  g.save();
+  // 碗：透明玻璃，下半部有水
+  g.fillStyle = "rgba(255,255,255,.75)";
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.save();
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+  g.fillStyle = "#9fdcff";
+  g.fillRect(x - r, y - r * 0.35 + Math.sin(now / 500) * 2, r * 2, r * 2);
+  for (const b of inBowl) {
+    const rr = r * 0.45 * (0.3 + b.r);
+    drawFish(g, x + Math.cos(b.a) * rr, y + r * 0.25 + Math.sin(b.a) * rr * 0.45, b.a + (b.w > 0 ? Math.PI / 2 : -Math.PI / 2), Math.min(b.len, r * 0.75) * 0.75, b.kind, b.t);
+  }
+  g.restore();
+  g.strokeStyle = L; g.lineWidth = 4;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 6; g.lineCap = "round";
+  g.beginPath(); g.arc(x, y, r * 0.8, Math.PI * 1.15, Math.PI * 1.4); g.stroke();
+  // 數量
+  g.fillStyle = L;
+  g.font = `800 ${Math.round(r * 0.42)}px "Arial Rounded MT Bold", "PingFang TC", sans-serif`;
+  g.textAlign = "center";
+  g.fillText(`${inBowl.length} 條`, x, y - r * 0.42);     // 寫在碗上半部的玻璃上
+  g.restore();
+}
+
+function loop(now) {
+  if (!playing) return;
+  const dt = Math.min(0.05, (now - (lastT || now)) / 1000);
+  lastT = now;
+  step(dt);
+  draw(now);
+  requestAnimationFrame(loop);
+}
+
+/* ===== 一回合結束 ===== */
+function endRound(all) {
+  if (ending) return;
+  ending = true;
+  const Lv = lv(), total = Lv.fish, n = caughtN;
+  setTimeout(() => {
+    playing = false;
+    store.stars += n;
+    const prev = store.best[store.level] || 0;
+    if (n > prev) store.best[store.level] = n;
+    let up = false;
+    if (n >= Math.ceil(total * 0.8) && store.level < LEVELS.length) { store.level++; up = true; }
+    save();
+    showResult(n, total, prev, up);
+  }, all ? 900 : 400);
+}
+function showResult(n, total, prev, up) {
+  $("resTitle").textContent = n ? `撈到 ${n} 條！` : "下次再加油！";
+  const box = $("caught");
+  box.innerHTML = "";
+  const fishList = inBowl.slice();
+  fishList.forEach(f => box.appendChild(el("div", "f", `<svg viewBox="0 0 60 40">${fishSvg(f.kind)}</svg>`)));
+  $("resBest").textContent = (n > prev && n > 0 ? "新紀錄！" : `最佳紀錄：${Math.max(prev, n)} 條`) + (up ? `　下次換難度 ${store.level}` : "");
+  $("result").hidden = false;
+  sGood();
+  // 一條一條數給小朋友聽
+  const items = [...box.children];
+  items.forEach((d, i) => setTimeout(() => {
+    items.forEach(x => x.classList.remove("lit"));
+    d.classList.add("lit");
+    d.appendChild(el("b", null, String(i + 1)));
+    sCount(i);
+    say(NUMW[Math.min(i + 1, 12)]);
+  }, 700 + i * 650));
+  setTimeout(() => {
+    items.forEach(x => x.classList.remove("lit"));
+    say(n ? `你撈到${NUMW[Math.min(n, 12)]}條金魚！${n > prev ? "新紀錄！" : ""}` : "沒關係，再試一次");
+    for (let i = 0; i < 5; i++) setTimeout(() => burst(rnd(60, innerWidth - 60), rnd(80, innerHeight / 2), 22), i * 160);
+  }, 900 + items.length * 650);
+}
+$("bReplay").addEventListener("click", () => { $("result").hidden = true; sTap(); startGame(); });
+$("bBack").addEventListener("click", () => { $("result").hidden = true; sTap(); goHome(); });
+
+/* ===== 首頁 ===== */
+function renderHome() {
+  $("homeStars").textContent = store.stars;
+  const box = $("levels");
+  box.innerHTML = "";
+  for (const l of LEVELS) {
+    const b = el("button", "level" + (l.no === store.level ? " cur" : ""),
+      `<span class="no" style="background:${l.color}">${l.no}</span><span><b>${l.name}</b><small>${l.desc}${store.best[l.no] ? `<br>最佳紀錄 ${store.best[l.no]} 條` : ""}</small></span>`);
+    b.setAttribute("aria-label", `難度${l.no} ${l.name}`);
+    b.addEventListener("click", () => { store.level = l.no; save(); sTap(); startGame(); });
+    box.appendChild(b);
+  }
+  drawHomeArt();
+}
+function drawHomeArt() {      // 首頁的小插圖：一盆金魚
+  const c = $("homeArt"), g = c.getContext("2d");
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = "#3a7bff"; roundRect(g, 10, 20, 700, 270, 40); g.fill();
+  const w = g.createLinearGradient(0, 40, 0, 270); w.addColorStop(0, "#7fd0ff"); w.addColorStop(1, "#3aa0e8");
+  g.fillStyle = w; roundRect(g, 30, 40, 660, 230, 28); g.fill();
+  [[180, 120, 0.3, 0], [380, 190, 3.4, 1], [520, 110, 2.6, 2], [280, 220, -0.2, 3], [600, 210, 3.0, 0]].forEach(([x, y, a, k], i) => drawFish(g, x, y, a, KINDS[k].big ? 120 : 90, KINDS[k], i * 2));
+}
+
+/* ===== 開始、回首頁 ===== */
+function startGame() {
+  audio();
+  $("home").hidden = true;
+  $("game").hidden = false;
+  setTimeout(() => {          // 等畫面排好版再算水盆大小
+    newRound();
+    lastT = 0;
+    requestAnimationFrame(loop);
+  }, 0);
+}
+function goHome() {
+  playing = false;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("game").hidden = true;
+  $("home").hidden = false;
+  renderHome();
+}
+
+/* ===== 特效 ===== */
+const fx = $("fx"), fctx = fx.getContext("2d");
+let bits = [], running = false;
+function burst(x, y, n) {
+  const cols = ["#ff4d4d", "#ffd93d", "#2bb673", "#3a7bff", "#a066e8", "#ff8fb8"];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 5;
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: 40, c: cols[i % cols.length], s: 4 + Math.random() * 5 });
+  }
+  if (!running) { running = true; requestAnimationFrame(fxStep); }
+}
+function fxStep() {
+  const d = window.devicePixelRatio || 1;
+  if (fx.width !== innerWidth * d) { fx.width = innerWidth * d; fx.height = innerHeight * d; }
+  fctx.setTransform(d, 0, 0, d, 0, 0);
+  fctx.clearRect(0, 0, innerWidth, innerHeight);
+  bits = bits.filter(b => b.life-- > 0);
+  for (const b of bits) {
+    b.vy += 0.18; b.x += b.vx; b.y += b.vy;
+    fctx.globalAlpha = Math.min(1, b.life / 12);
+    fctx.fillStyle = b.c;
+    fctx.beginPath(); fctx.arc(b.x, b.y, b.s, 0, Math.PI * 2); fctx.fill();
+  }
+  fctx.globalAlpha = 1;
+  if (bits.length) requestAnimationFrame(fxStep); else { running = false; fctx.clearRect(0, 0, innerWidth, innerHeight); }
+}
+
+/* ===== 按鈕 ===== */
+const VOICE_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
+const VOICE_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>`;
+const MUSIC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/></svg>`;
+function renderToggles() {
+  $("bVoice").innerHTML = store.voice ? VOICE_ON : VOICE_OFF;
+  $("bVoice").classList.toggle("on", store.voice);
+  $("bMusic").innerHTML = MUSIC;
+  $("bMusic").classList.toggle("on", store.music);
+}
+$("bVoice").addEventListener("click", () => {
+  store.voice = !store.voice; renderToggles(); save(); audio();
+  if (store.voice) say("我會說話囉"); else if ("speechSynthesis" in window) speechSynthesis.cancel();
+});
+$("bMusic").addEventListener("click", () => { audio(); store.music = !store.music; renderToggles(); save(); setMusic(store.music); });
+$("bStart").addEventListener("click", () => { sTap(); startGame(); });
+$("bHome").addEventListener("click", () => { sTap(); goHome(); });
+$("bAgain").addEventListener("click", () => { sTap(); say(speech); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); else lastT = 0; });
+document.addEventListener("pointerdown", function once() { if (store.music) setMusic(true); }, { once: true });
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+renderToggles();
+renderHome();
+</script>
+</body>
+</html>
