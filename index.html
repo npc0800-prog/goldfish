@@ -532,6 +532,7 @@ function dropInBowl() {
   for (const f of net.held) {
     inBowl.push({ kind: f.kind, len: f.len, a: rnd(0, Math.PI * 2), r: rnd(0, 0.5), t: rnd(0, 10), w: rnd(0.4, 0.9) * (Math.random() < 0.5 ? -1 : 1) });
     caughtN++;
+    if (window.Buddy) Buddy.missionStep(1);
     if (task && !task.done && f.kind === task.kind) {
       task.got++;
       if (task.got >= task.need) { task.done = true; taskDone = true; }
@@ -889,6 +890,8 @@ document.addEventListener("pointerdown", function once() { if (store.music) setM
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
 renderToggles();
 renderHome();
+/* ===== 從小雞城市來的任務 ===== */
+if (window.Buddy && Buddy.mission) Buddy.missionIntro(`撈到 ${Buddy.mission.goal} 條魚`, startGame);
 </script>
 </body>
 </html>
